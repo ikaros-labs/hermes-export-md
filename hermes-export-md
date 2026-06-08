@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""hermes-export-md — export Hermes session(s) as Markdown.
+
+Usage:
+  hermes-export-md <session-id> [-o file.md]
+  hermes-export-md --all [-o outdir/]
+  hermes-export-md --source telegram --all
+  hermes-export-md <session-id> --include-tools   # include tool calls + results
+  hermes-export-md <session-id> --include-system  # include system prompt
+
+Defaults: skip system_prompt, skip tool calls/results, skip session_meta.
+"""
+from __future__ import annotations
+import argparse, json, os, re, subprocess, sys, tempfile
+from pathlib import Path
+from datetime import datetime
+
+def run_hermes_export(session_id: str | None, source: str | None) -> dict | list[dict]:
+    """Call `hermes sessions export` and return parsed JSON."""
+    with tempfile.NamedTemporaryFile("w+", suffix=".jsonl", delete=False) as tf:
+        path = tf.name
+    try:
+        cmd = ["hermes", "sessions", "export"]
+        if session_id:
+            cmd += ["--session-id", session_id]
+        if source:
+            cmd += ["--source", source]
+        cmd.append(path)
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.exit(f"hermes sessions export failed:\n{r.stderr}")
+        with open(path) as f:
+            lines = [l for l in f.read().splitlines() if l.strip()]
+        sessions = [json.loads(l) for l in lines]
+        return sessions
+    finally:
+        try: os.unlink(path)
+        except OSError: pass
+
+def fmt_ts(ts) -> str:
+    if not ts: return ""
+    try:
+        if isinstance(ts, (int, float)):
+            return datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
+        # ISO string
+        return str(ts).replace("T", " ")[:19]
+    except Exception:
+        return str(ts)
+
+def content_to_md(content) -> str:
+    """Normalize content (str | list[dict]) into markdown text."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if not isinstance(block, dict):
+                parts.append(str(block)); continue
+            t = block.get("type")
+            if t == "text":
+                parts.append(block.get("text", ""))
+            elif t == "image":
+                src = block.get("source", {}).get("url") or block.get("source", {}).get("data", "<image>")
+                parts.append(f"![image]({src})")
+            elif t == "tool_use":
+                parts.append(f"_(tool call: {block.get('name')})_")
+            elif t == "tool_result":
+                inner = block.get("content")
+                parts.append(content_to_md(inner) if inner else "_(tool result)_")
+            else:
+                parts.append(f"```json\n{json.dumps(block, indent=2)}\n```")
+        return "\n\n".join(p for p in parts if p)
+    return str(content)
+
+ROLE_HEADER = {
+    "user": "### 🧑 User",
+    "assistant": "### 🤖 Assistant",
+    "tool": "### 🔧 Tool",
+    "system": "### ⚙️ System",
+    "session_meta": "### 📌 Session meta",
+}
+
+def session_to_md(session: dict, *, include_tools=False, include_system=False) -> str:
+    out = []
+    title = session.get("title") or "(untitled)"
+    sid = session.get("id", "")
+    out.append(f"# {title}")
+    out.append("")
+    meta = {
+        "Session ID": sid,
+        "Source": session.get("source"),
+        "Model": session.get("model"),
+        "Started": fmt_ts(session.get("started_at")),
+        "Ended": fmt_ts(session.get("ended_at")),
+        "Messages": session.get("message_count"),
+        "Tool calls": session.get("tool_call_count"),
+        "Estimated cost (USD)": session.get("estimated_cost_usd"),
+    }
+    for k, v in meta.items():
+        if v not in (None, "", 0):
+            out.append(f"- **{k}:** {v}")
+    out.append("")
+    if include_system and session.get("system_prompt"):
+        out.append("## System prompt")
+        out.append("")
+        out.append("```")
+        out.append(session["system_prompt"])
+        out.append("```")
+        out.append("")
+    out.append("## Conversation")
+    out.append("")
+    for m in session.get("messages", []):
+        role = m.get("role", "?")
+        if role == "session_meta":
+            continue
+        if role == "tool" and not include_tools:
+            continue
+        if role == "assistant" and m.get("tool_calls") and not include_tools:
+            # Skip assistant turns whose only content is a tool call invocation.
+            if not (m.get("content") and content_to_md(m["content"]).strip()):
+                continue
+        header = ROLE_HEADER.get(role, f"### {role}")
+        ts = fmt_ts(m.get("timestamp"))
+        if ts:
+            header += f"  _({ts})_"
+        out.append(header)
+        out.append("")
+        # reasoning (if present + opted in via include_tools)
+        if include_tools and (m.get("reasoning") or m.get("reasoning_content")):
+            out.append("<details><summary>reasoning</summary>\n")
+            out.append("```")
+            out.append(m.get("reasoning") or m.get("reasoning_content") or "")
+            out.append("```")
+            out.append("</details>")
+            out.append("")
+        body = content_to_md(m.get("content"))
+        if body.strip():
+            out.append(body)
+            out.append("")
+        if include_tools and m.get("tool_calls"):
+            for tc in m["tool_calls"]:
+                fn = tc.get("function", {})
+                name = fn.get("name", "?")
+                args = fn.get("arguments", "")
+                if isinstance(args, str):
+                    try: args = json.dumps(json.loads(args), indent=2)
+                    except Exception: pass
+                else:
+                    args = json.dumps(args, indent=2)
+                out.append(f"<details><summary>🛠 {name}</summary>\n\n```json\n{args}\n```\n\n</details>")
+                out.append("")
+        if role == "tool" and m.get("tool_name"):
+            out.insert(-1 if out[-1] == "" else len(out), f"_(from {m['tool_name']})_")
+    return "\n".join(out).rstrip() + "\n"
+
+def safe_filename(s: str) -> str:
+    s = re.sub(r"[^\w\-. ]+", "_", s).strip().replace(" ", "_")
+    return s[:80] or "session"
+
+def main():
+    ap = argparse.ArgumentParser(description="Export Hermes session(s) to Markdown.")
+    ap.add_argument("session_id", nargs="?", help="Session ID (omit with --all)")
+    ap.add_argument("--all", action="store_true", help="Export every session")
+    ap.add_argument("--source", help="Filter by source (telegram, cli, discord, …)")
+    ap.add_argument("-o", "--output", help="Output file (single) or directory (--all). Default: stdout for single, ~/hermes-exports/ for --all")
+    ap.add_argument("--include-tools", action="store_true", help="Include tool calls + tool results + reasoning")
+    ap.add_argument("--include-system", action="store_true", help="Include the system prompt block")
+    args = ap.parse_args()
+
+    if not args.all and not args.session_id:
+        ap.error("provide a session_id or use --all")
+
+    sessions = run_hermes_export(None if args.all else args.session_id, args.source)
+    if not sessions:
+        sys.exit("No sessions found.")
+
+    opts = dict(include_tools=args.include_tools, include_system=args.include_system)
+
+    if not args.all:
+        md = session_to_md(sessions[0], **opts)
+        if args.output:
+            outp = Path(args.output).expanduser()
+            outp.parent.mkdir(parents=True, exist_ok=True)
+            outp.write_text(md)
+            print(f"Wrote {outp}")
+        else:
+            sys.stdout.write(md)
+        return
+
+    outdir = Path(args.output).expanduser() if args.output else Path.home() / "hermes-exports"
+    outdir.mkdir(parents=True, exist_ok=True)
+    for s in sessions:
+        sid = s.get("id", "session")
+        title = safe_filename(s.get("title") or sid)
+        path = outdir / f"{sid}__{title}.md"
+        path.write_text(session_to_md(s, **opts))
+    print(f"Wrote {len(sessions)} sessions to {outdir}")
+
+if __name__ == "__main__":
+    main()
