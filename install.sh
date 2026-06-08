@@ -5,7 +5,7 @@
 # Idempotent — re-run any time to pull the latest version.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/nikmel2803/hermes-export-md/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/ikaros-labs/hermes-export-md/main/install.sh | bash
 #
 # Or with options:
 #   curl -fsSL .../install.sh | bash -s -- --no-skill   # CLI only, skip skill
@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-REPO_RAW="https://raw.githubusercontent.com/nikmel2803/hermes-export-md/main"
+REPO_RAW="https://raw.githubusercontent.com/ikaros-labs/hermes-export-md/main"
 PREFIX="${HOME}/.local/bin"
 INSTALL_SKILL=true
 

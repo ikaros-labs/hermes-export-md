@@ -2,9 +2,9 @@
 name: hermes-export-md
 description: Export Hermes Agent sessions (conversations) to Markdown files. Wraps `hermes sessions export` (JSONL) and converts to clean human-readable .md. Use when user asks to save, share, archive, or read past conversations outside Hermes.
 version: 1.0.0
-author: nikmel2803
+author: ikaros-labs
 license: MIT
-homepage: https://github.com/nikmel2803/hermes-export-md
+homepage: https://github.com/ikaros-labs/hermes-export-md
 when_to_use:
   - user asks to export / save / dump / archive a Hermes conversation
   - user wants a Hermes session in Obsidian, a doc, or shareable form

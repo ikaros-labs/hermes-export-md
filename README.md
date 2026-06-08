@@ -9,7 +9,7 @@ Perfect for piping past chats into Obsidian, sharing snippets, archiving, or fee
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/nikmel2803/hermes-export-md/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ikaros-labs/hermes-export-md/main/install.sh | bash
 ```
 
 This installs the CLI to `~/.local/bin/hermes-export-md` and registers the Hermes skill so the agent picks the tool up automatically.
@@ -22,11 +22,11 @@ If you don't want to pipe `curl` into `bash`:
 
 ```bash
 # CLI
-curl -fsSL https://raw.githubusercontent.com/nikmel2803/hermes-export-md/main/hermes-export-md \
+curl -fsSL https://raw.githubusercontent.com/ikaros-labs/hermes-export-md/main/hermes-export-md \
   -o ~/.local/bin/hermes-export-md && chmod +x ~/.local/bin/hermes-export-md
 
 # Hermes skill (optional but recommended)
-hermes skills install https://raw.githubusercontent.com/nikmel2803/hermes-export-md/main/SKILL.md
+hermes skills install https://raw.githubusercontent.com/ikaros-labs/hermes-export-md/main/SKILL.md
 ```
 
 ### Requirements
@@ -82,7 +82,7 @@ With `--include-tools`, tool calls and results render as collapsible `<details>`
 Re-run the installer:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/nikmel2803/hermes-export-md/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ikaros-labs/hermes-export-md/main/install.sh | bash
 ```
 
 For the skill specifically, `hermes skills update` also works once it's installed.
