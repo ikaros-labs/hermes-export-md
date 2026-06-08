@@ -8,32 +8,22 @@ Perfect for piping past chats into Obsidian, sharing snippets, archiving, or fee
 
 ## Install
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/ikaros-labs/hermes-export-md/main/install.sh | bash
-```
-
-This installs the CLI to `~/.local/bin/hermes-export-md` and registers the Hermes skill so the agent picks the tool up automatically.
-
-**Update** by re-running the same command. It's idempotent.
-
-### Manual install
-
-If you don't want to pipe `curl` into `bash`:
+Two short commands — copy, paste, done.
 
 ```bash
-# CLI
+# 1. CLI
 curl -fsSL https://raw.githubusercontent.com/ikaros-labs/hermes-export-md/main/hermes-export-md \
   -o ~/.local/bin/hermes-export-md && chmod +x ~/.local/bin/hermes-export-md
 
-# Hermes skill (optional but recommended)
+# 2. Hermes skill (optional — lets the agent reach for it automatically)
 hermes skills install https://raw.githubusercontent.com/ikaros-labs/hermes-export-md/main/SKILL.md
 ```
 
-### Requirements
+Requires `python3` (stdlib only — no pip deps), `hermes` on `$PATH`, and `~/.local/bin` on your `$PATH`.
 
-- `python3` (stdlib only — no pip deps)
-- `hermes` on `$PATH` (the [Hermes Agent CLI](https://github.com/NousResearch/hermes-agent))
-- `~/.local/bin` on your `$PATH`
+## Update
+
+Re-run the two install commands above. The skill also responds to `hermes skills update`.
 
 ## Usage
 
@@ -76,16 +66,6 @@ hermes-export-md <id> --include-system            # include the system prompt
 ```
 
 With `--include-tools`, tool calls and results render as collapsible `<details>` blocks so the transcript stays readable.
-
-## Updating
-
-Re-run the installer:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ikaros-labs/hermes-export-md/main/install.sh | bash
-```
-
-For the skill specifically, `hermes skills update` also works once it's installed.
 
 ## Uninstall
 
