@@ -27,6 +27,24 @@ Re-run the two install commands above. The skill also responds to `hermes skills
 
 ## Usage
 
+Once the skill is installed, Hermes picks the tool up automatically. Just ask:
+
+> "export this conversation to markdown"
+
+> "save our last chat about the deploy script into my Obsidian inbox"
+
+> "dump all my telegram sessions from the last week into ~/archive/"
+
+> "export session `20260608_090803_1a419783` and share it with me"
+
+> "give me a clean markdown transcript of this chat, no tool calls"
+
+The agent figures out which flags to use (`-o`, `--all`, `--source`, `--include-tools`, etc.) from your prompt.
+
+## CLI usage
+
+For direct use:
+
 ```bash
 hermes sessions list                              # find session IDs
 
